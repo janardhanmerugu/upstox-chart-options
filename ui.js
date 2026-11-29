@@ -34,9 +34,18 @@ function toggleTokenVis() {
 
 function saveToken() {
   const t = document.getElementById('token-input').value.trim();
+  const password = document.getElementById('token-store-password').value;
   if (!t) { setTok(false,'Token cannot be empty.'); return; }
+  if (!password) { showAlert('err','⚠ Enter the server token password.'); return; }
   if (!ws || ws.readyState !== WebSocket.OPEN) { showAlert('err','⚠ Connect to server first.'); return; }
-  ws.send(JSON.stringify({ type: 'auth', token: t }));
+  ws.send(JSON.stringify({ type: 'save_token', token: t, password }));
+}
+
+function fetchSavedToken() {
+  const password = document.getElementById('token-store-password').value;
+  if (!password) { showAlert('err','⚠ Enter the server token password.'); return; }
+  if (!ws || ws.readyState !== WebSocket.OPEN) { showAlert('err','⚠ Connect to server first.'); return; }
+  ws.send(JSON.stringify({ type: 'get_saved_token', password }));
 }
 
 function clearToken() {

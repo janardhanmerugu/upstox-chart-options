@@ -42,15 +42,16 @@ function connectWS() {
   socket.onopen = () => {
     connectionTracker.opened();
     setStatus('authed','● CONNECTED');
-    setTok(null,'✅ Connected! Paste your token and click Save Token.');
+    setTok(null,'✅ Connected! Enter your token and server password to save or fetch.');
     
     // Enable buttons that require connection
     document.getElementById('connectBtn').disabled    = true;
     document.getElementById('disconnectBtn').disabled = false;
     document.getElementById('saveTokenBtn').disabled  = false;
+    document.getElementById('fetchTokenBtn').disabled = false;
     renderActiveSubscriptions([]);
     
-    showAlert('info','✅ Connected! Paste your token and click Save Token.', false);
+    showAlert('info','✅ Connected! Enter your token and server password to save or fetch.', false);
     
     // Start TPS (Ticks Per Second) monitoring
     // Measures data flow rate from server
@@ -89,7 +90,7 @@ function connectWS() {
     if (t === 'auth_ok') {
       setTok(true,'✅ Token accepted!');
       setStatus('live','● READY');
-      showAlert('ok','✅ Token saved! Pick underlying & click ⬇ Load Chain');
+      showAlert('ok','✅ Token accepted. Pick underlying & click ⬇ Load Chain');
       if (wsReconnectPending) {
         wsReconnectPending = false;
         if (selSym) {
@@ -101,6 +102,22 @@ function connectWS() {
       
       optOnAuthOk();  // Trigger option chain UI updates
       reconnectOptionSubscriptions();
+    }
+    else if (t === 'token_saved') {
+      document.getElementById('token-store-password').value = '';
+      showAlert('ok','✅ Token saved on the server.');
+    }
+    else if (t === 'saved_token') {
+      document.getElementById('token-input').value = msg.token;
+      sessionStorage.removeItem('upstox_token');
+      tokSaved = false;
+      document.getElementById('index-load-btn').disabled = true;
+      document.getElementById('opt-fetch-btn').disabled = true;
+      document.getElementById('opt-refresh-oi-btn').disabled = true;
+      setTok(null,'Token fetched. Click Save on Server to authenticate.');
+    }
+    else if (t === 'token_store_error') {
+      showAlert('err','⚠ '+msg.message,false);
     }
     else if (t === 'auth_fail') { 
       setTok(false,'❌ '+msg.message); 
@@ -293,6 +310,7 @@ function connectWS() {
       document.getElementById('connectBtn').disabled    = false;
       document.getElementById('disconnectBtn').disabled = true;
       document.getElementById('saveTokenBtn').disabled  = true;
+      document.getElementById('fetchTokenBtn').disabled = true;
       document.getElementById('index-load-btn').disabled = true;
       if (tpsTmr) { clearInterval(tpsTmr); tpsTmr = null; }
       const tpsEl = document.getElementById('s-tps');
@@ -560,6 +578,7 @@ function disconnectWS() {
   document.getElementById('connectBtn').disabled    = false;
   document.getElementById('disconnectBtn').disabled = true;
   document.getElementById('saveTokenBtn').disabled  = true;
+  document.getElementById('fetchTokenBtn').disabled = true;
   document.getElementById('index-load-btn').disabled = true;
   
   // Stop TPS monitoring timer

@@ -36,11 +36,14 @@
         <input type="password" id="token-input" placeholder="Paste Upstox token…" autocomplete="off"/>
         <button class="show-hide" id="showHideBtn" onclick="toggleTokenVis()">Show</button>
       </div>
+      <input type="password" id="token-store-password" placeholder="Server token password" autocomplete="off"/>
       <div style="display:flex;gap:.35rem">
-        <button class="hbtn primary" id="saveTokenBtn" onclick="saveToken()" disabled style="flex:1">Save Token</button>
-        <button class="hbtn ghost"   id="clearTokenBtn" onclick="clearToken()" disabled style="padding:.32rem .6rem">Clear</button>
+        <button class="hbtn primary" id="saveTokenBtn" onclick="saveToken()" disabled style="flex:1">Save on Server</button>
+        <button class="hbtn ghost" id="fetchTokenBtn" onclick="fetchSavedToken()" disabled style="flex:1">Fetch Token</button>
       </div>
-      <div id="token-status"><div id="tok-dot"></div><span id="tok-msg">Connect first, then save token</span></div>
+      <button class="hbtn ghost" id="clearTokenBtn" onclick="clearToken()" disabled>Clear</button>
+      <div id="token-status"><div id="tok-dot"></div><span id="tok-msg">Connect, enter the server password, then save or fetch</span></div>
+      <span class="tip">Server password: UPSTOX_TOKEN_STORE_PASSWORD</span>
       <span class="tip">Expires daily → <a href="https://developer.upstox.com" target="_blank">developer.upstox.com</a></span>
     </div>
 
@@ -435,7 +438,7 @@
           <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" opacity="0.18"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
           <p>
             <span class="sn">1 →</span> Click <b style="color:var(--accent)">Connect</b><br/>
-            <span class="sn">2 →</span> Paste token → <b style="color:var(--accent)">Save Token</b><br/>
+            <span class="sn">2 →</span> Enter token + server password → <b style="color:var(--accent)">Save on Server</b><br/>
             <span class="sn">3 →</span> Pick underlying, expiry → <b style="color:var(--accent)">⬇ Load Chain</b><br/>
             <span class="sn">4 →</span> Click CE/PE strike → <b style="color:var(--accent)">▶ Load</b> to chart
           </p>

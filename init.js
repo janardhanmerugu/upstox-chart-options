@@ -60,8 +60,8 @@ window.addEventListener('DOMContentLoaded', () => {
   applyOiLegendPreset('smart-sellers');
 
   // ── Restore token from sessionStorage (survives refresh, clears on tab close) ──
-  const defaultToken = 'eyJ0eXAiOiJKV1QiLCJrZXlfaWQiOiJza192MS4wIiwiYWxnIjoiSFMyNTYifQ.eyJzdWIiOiIyOENTTEUiLCJqdGkiOiI2YjA5OWFjNWExY2FlNTEzNmQ5M2FhNzYiLCJpc011bHRpQ2xpZW50IjpmYWxzZSwiaXNQbHVzUGxhbiI6ZmFsc2UsImlzRXh0ZW5kZWQiOnRydWUsImlhdCI6MTc5NTc5MTU1NywiaXNzIjoidWRhcGktZ2F0ZXdheS1zZXJ2aWNlIiwiZXhwIjoxODI3MzUyODAwfQ.yQyYGuHlk5rjJu0rBZs_eZfuRZMAnF85rNBkkjob83s';
-  const savedToken = sessionStorage.getItem('upstox_token') || defaultToken;
+  // Restore a token entered in this tab; server-side tokens require an explicit fetch.
+  const savedToken = sessionStorage.getItem('upstox_token');
   if (savedToken) {
     const inp = document.getElementById('token-input');
     inp.value = savedToken;
