@@ -16,6 +16,7 @@ const BUB = {
   MAX:     6000,
   MIN_R:   2,
   hovered: null,
+  drawScheduled: false,
   lastBuySignals: [],
   lastSellSignals: [],
   signalDayCountsKey: '',
@@ -34,6 +35,15 @@ const BUB = {
     this.ctx    = canvas.getContext('2d');
     canvas.addEventListener('mousemove',  e => this._onMove(e));
     canvas.addEventListener('mouseleave', () => this._onLeave());
+  },
+
+  scheduleDraw() {
+    if (this.drawScheduled) return;
+    this.drawScheduled = true;
+    requestAnimationFrame(() => {
+      this.drawScheduled = false;
+      this.draw();
+    });
   },
 
   sync() {
@@ -575,8 +585,15 @@ const OIB = {
   replayTime: null,
   setReplayTime(time) {
     const value = time == null ? null : Number(time);
-    this.replayTime = value != null && Number.isFinite(value) ? value : null;
+    if (value == null || !Number.isFinite(value)) {
+      this.replayTime = null;
+      this.replayStartTime = null;
+      return;
+    }
+    if (this.replayTime == null) this.replayStartTime = value;
+    this.replayTime = value;
   },
+  replayStartTime: null,
   updateLivePrice(price) {
     const value = Number(price);
     if (Number.isFinite(value)) this.liveIndexPrice = value;
@@ -755,6 +772,7 @@ const OIB = {
     this.liveEnabled = false;
     this.liveOi.clear();
     this.liveIndexPrice = null;
+    this.setReplayTime(null);
     this.signalDayCountsKey = '';
     this.updateSymbols();
     const status = document.getElementById('oi-status');
@@ -772,7 +790,8 @@ const OIB = {
       const key = `${item.instrument_key ?? item.instrument_id ?? item.symbol ?? ''}|${item.time}`;
       merged.set(key, item);
     });
-    this.items = [...merged.values()];
+    this.items = [...merged.values()].sort((left, right) =>
+      Number(left.time) - Number(right.time));
     this.signalDataVersion += 1;
     this.selectedRows = null;
     this.liveEnabled = true;
@@ -817,23 +836,42 @@ const OIB = {
     const peRiseColor = document.getElementById('oi-pe-rise-color')?.value || defaultColors.peRise;
     const peFallColor = document.getElementById('oi-pe-fall-color')?.value || defaultColors.peFall;
 
-    this.items.forEach(item => {
-      if (this.replayTime != null && Number(item.time) > this.replayTime) return;
-      if ((item.option_type === 'CE' && !showCE) || (item.option_type === 'PE' && !showPE)) return;
+    let firstItem = 0;
+    let endItem = this.items.length;
+    if (this.replayTime != null && this.replayStartTime != null) {
+      let low = 0;
+      let high = this.items.length;
+      while (low < high) {
+        const middle = Math.floor((low + high) / 2);
+        if (Number(this.items[middle].time) < this.replayStartTime) low = middle + 1;
+        else high = middle;
+      }
+      firstItem = low;
+      high = this.items.length;
+      while (low < high) {
+        const middle = Math.floor((low + high) / 2);
+        if (Number(this.items[middle].time) <= this.replayTime) low = middle + 1;
+        else high = middle;
+      }
+      endItem = low;
+    }
+    for (let itemIndex = firstItem; itemIndex < endItem; itemIndex++) {
+      const item = this.items[itemIndex];
+      if ((item.option_type === 'CE' && !showCE) || (item.option_type === 'PE' && !showPE)) continue;
       const directionCheckbox = item.option_type === 'CE'
         ? (Number(item.oi_change) > 0 ? 'oi-show-ce-up' : 'oi-show-ce-down')
         : (Number(item.oi_change) > 0 ? 'oi-show-pe-up' : 'oi-show-pe-down');
-      if (document.getElementById(directionCheckbox)?.checked === false) return;
-      if (this.selectedRows && !this.selectedRows.has(this._rowKey(item))) return;
-      if (Math.abs(Number(item.oi_change) || 0) < minOiChange) return;
+      if (document.getElementById(directionCheckbox)?.checked === false) continue;
+      if (this.selectedRows && !this.selectedRows.has(this._rowKey(item))) continue;
+      if (Math.abs(Number(item.oi_change) || 0) < minOiChange) continue;
       const chartTime = (selIv === 5 || selIv === 15 || selIv === 30 || selIv === 60 || selIv === 300 || selIv === 900)
         ? Math.floor(item.time / selIv) * selIv
         : item.time;
       const point = BUB.toXY(chartTime, item.index_close);
-      if (!point) return;
+      if (!point) continue;
       const bubbleRadius = Math.min(maxRadius, Math.max(2, Math.sqrt(Math.abs(item.oi_change)) * radius));
       if (point.x + bubbleRadius < 0 || point.x - bubbleRadius > width ||
-          point.y + bubbleRadius < 0 || point.y - bubbleRadius > height) return;
+          point.y + bubbleRadius < 0 || point.y - bubbleRadius > height) continue;
       const positive = item.oi_change > 0;
       const color = item.option_type === 'CE'
         ? (positive ? ceRiseColor : ceFallColor)
@@ -845,7 +883,7 @@ const OIB = {
       ctx.strokeStyle = color;
       ctx.lineWidth = 1;
       ctx.stroke();
-    });
+    }
     ctx.restore();
     this.drawBuySignals(ctx, width, height);
     this.drawSellSignals(ctx, width, height);
@@ -857,7 +895,9 @@ const OIB = {
 
     const minOiChange = Math.max(0,
       Number(document.getElementById('oi-min-change')?.value) || 0);
-    const cacheKey = `${cData.length}|${cData[cData.length - 1]?.time}|${cData[cData.length - 1]?.close}|${OIB.signalDataVersion}|${minOiChange}|${Math.floor(Date.now() / 60000)}`;
+    const replaying = ['playing', 'paused'].includes(marketReplayState);
+    const lastClose = replaying ? '' : cData[cData.length - 1]?.close;
+    const cacheKey = `${cData.length}|${cData[cData.length - 1]?.time}|${lastClose}|${OIB.signalDataVersion}|${minOiChange}|${Math.floor(Date.now() / 60000)}`;
     if (cacheKey === this.buySignalCacheKey) {
       this.lastBuySignals = this.cachedBuySignals;
     } else {
@@ -882,6 +922,7 @@ const OIB = {
     const qualifyingMinutes = new Set();
     this.items.forEach(item => {
       const oiChange = Number(item.oi_change);
+      if (this.replayTime != null && Number(item.time) > this.replayTime) return;
       if (item.option_type === 'CE' && oiChange < 0 &&
           Math.abs(oiChange) >= minOiChange && Number.isFinite(Number(item.time))) {
         qualifyingMinutes.add(Math.floor(Number(item.time) / 60) * 60);
@@ -915,7 +956,9 @@ const OIB = {
 
     const minOiChange = Math.max(0,
       Number(document.getElementById('oi-min-change')?.value) || 0);
-    const cacheKey = `${cData.length}|${cData[cData.length - 1]?.time}|${cData[cData.length - 1]?.close}|${OIB.signalDataVersion}|${minOiChange}|${Math.floor(Date.now() / 60000)}`;
+    const replaying = ['playing', 'paused'].includes(marketReplayState);
+    const lastClose = replaying ? '' : cData[cData.length - 1]?.close;
+    const cacheKey = `${cData.length}|${cData[cData.length - 1]?.time}|${lastClose}|${OIB.signalDataVersion}|${minOiChange}|${Math.floor(Date.now() / 60000)}`;
     if (cacheKey === this.sellSignalCacheKey) {
       this.lastSellSignals = this.cachedSellSignals;
     } else {
@@ -941,6 +984,7 @@ const OIB = {
     const qualifyingMinutes = new Set();
     this.items.forEach(item => {
       const oiChange = Number(item.oi_change);
+      if (this.replayTime != null && Number(item.time) > this.replayTime) return;
       if (item.option_type === 'PE' && oiChange < 0 &&
           Math.abs(oiChange) >= minOiChange && Number.isFinite(Number(item.time))) {
         qualifyingMinutes.add(Math.floor(Number(item.time) / 60) * 60);

@@ -214,7 +214,7 @@ function candleCount(data) {
 // bulk=true → accumulate into arrays only (for batch loading - faster)
 // bulk=false → live tick → update() only, then redraw bubbles
 // ─────────────────────────────────────────────────────────────────────────────
-function upsertCandle(c, bulk) {
+function upsertCandle(c, bulk, deferOverlay = false) {
   if (!cSeries) return;
   
   // Add IST offset to timestamp for display purposes
@@ -261,10 +261,11 @@ function upsertCandle(c, bulk) {
     vSeries.update(vd);
     
     // Update UI with current candle count
-    document.getElementById('s-bars').textContent = candleCount(cData);
+    if (!deferOverlay) {
+      document.getElementById('s-bars').textContent = candleCount(cData);
+    }
     
-    // Schedule bubble redraw on next frame (smooth animation)
-    requestAnimationFrame(() => BUB.draw());
+    if (!deferOverlay) BUB.scheduleDraw();
   }
   // If bulk=true: arrays updated in-place; caller must call _flushBulk() after loop
 }

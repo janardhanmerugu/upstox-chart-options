@@ -371,6 +371,7 @@ function startMarketReplay() {
     date,
     interval: chartIntervalSeconds(),
     speed,
+    batched: true,
   }));
 }
 

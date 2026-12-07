@@ -158,6 +158,24 @@ function connectWS() {
       );
       BUB.draw();
     }
+    else if (t === 'replay_update') {
+      if (!lwChart && !initCharts()) return;
+      OIB.setReplayTime(Number(msg.ltt) / 1000);
+      (msg.candles || []).forEach(candle => upsertCandle(candle, false, true));
+      const currentCandle = msg.current_candle;
+      if (currentCandle) {
+        upsertCandle(currentCandle, false, true);
+        updateTicker(currentCandle, msg.instrument);
+      }
+      updateLTP(msg.ltp);
+      const lastEl = document.getElementById('s-last');
+      if (lastEl) lastEl.textContent = fT(msg.ltt);
+      const barCount = document.getElementById('s-bars');
+      if (barCount) barCount.textContent = candleCount(cData);
+      RD.draw();
+      if (_atRealTime) lwChart.timeScale().scrollToRealTime();
+      BUB.scheduleDraw();
+    }
     else if (t === 'replay_paused') {
       marketReplayState = 'paused';
       updateMarketReplayControls();
@@ -179,7 +197,6 @@ function connectWS() {
     }
     else if (t === 'replay_stopped') {
       marketReplayState = 'stopped';
-      OIB.setReplayTime(null);
       updateMarketReplayControls();
       setMarketReplayStatus('Replay stopped.');
       BUB.draw();
@@ -317,7 +334,7 @@ function connectWS() {
       // Auto-scroll to latest if in live mode
       if (_atRealTime) lwChart.timeScale().scrollToRealTime();
       
-      requestAnimationFrame(() => BUB.draw());
+      BUB.scheduleDraw();
     }
 
     // ── TICK (Last Trade Price update, between candles) ────────────────
@@ -374,6 +391,11 @@ function connectWS() {
       const tpsEl = document.getElementById('s-tps');
       if (tpsEl) tpsEl.textContent = '—';
       renderActiveSubscriptions([]);
+      if (['loading', 'playing', 'paused'].includes(marketReplayState)) {
+        marketReplayState = 'stopped';
+        updateMarketReplayControls();
+        setMarketReplayStatus('Connection lost; replay stopped. Start replay again after reconnecting.');
+      }
       tokSaved = false; setTok(null,'Disconnected.');
       ws = null;
       if (wsAutoReconnect && !wsRetryTmr) {
