@@ -65,6 +65,7 @@ let cData=[], vData=[], cMap={};
 // tokSaved = Whether user's auth token was successfully validated
 let selSym=null, selIv=60, tokSaved=false;
 let historyReadyForSubscribe = false;
+let marketReplayState = 'stopped';
 
 // ── Candle Aggregation ─────────────────────────────────────────────────────
 // When selIv > 1, raw 1s candles are grouped into larger timeframes

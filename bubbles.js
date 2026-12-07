@@ -572,6 +572,11 @@ const OIB = {
   liveEnabled: false,
   liveOi: new Map(),
   liveIndexPrice: null,
+  replayTime: null,
+  setReplayTime(time) {
+    const value = time == null ? null : Number(time);
+    this.replayTime = value != null && Number.isFinite(value) ? value : null;
+  },
   updateLivePrice(price) {
     const value = Number(price);
     if (Number.isFinite(value)) this.liveIndexPrice = value;
@@ -813,6 +818,7 @@ const OIB = {
     const peFallColor = document.getElementById('oi-pe-fall-color')?.value || defaultColors.peFall;
 
     this.items.forEach(item => {
+      if (this.replayTime != null && Number(item.time) > this.replayTime) return;
       if ((item.option_type === 'CE' && !showCE) || (item.option_type === 'PE' && !showPE)) return;
       const directionCheckbox = item.option_type === 'CE'
         ? (Number(item.oi_change) > 0 ? 'oi-show-ce-up' : 'oi-show-ce-down')

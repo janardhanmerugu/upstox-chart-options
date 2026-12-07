@@ -36,6 +36,8 @@ window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('index-history-to').value = localDateValue(today);
   document.getElementById('delta-history-from').value = localDateValue(twoDaysAgo);
   document.getElementById('delta-history-to').value = localDateValue(today);
+  document.getElementById('market-replay-date').value = localDateValue(today);
+  updateMarketReplayControls();
 
   const syncHistoryRange = (checkboxId, fromId, toId) => {
     const checkbox = document.getElementById(checkboxId);

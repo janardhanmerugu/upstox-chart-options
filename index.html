@@ -74,6 +74,24 @@
         </div>
       </div>
       <button class="opt-load-btn" id="index-load-btn" onclick="loadIndexChart()" disabled>▶ Load Index</button>
+      <div class="ds-title"><span class="ds-title-icon">⏵</span><span>Market Replay</span></div>
+      <div class="oi-control-grid">
+        <label>Replay date<input id="market-replay-date" class="oi-input" type="date"></label>
+        <label>Speed
+          <select id="market-replay-speed" class="oi-input" onchange="changeMarketReplaySpeed()">
+            <option value="1">1×</option>
+            <option value="5">5×</option>
+            <option value="10">10×</option>
+            <option value="50">50×</option>
+          </select>
+        </label>
+      </div>
+      <div class="opt-chain-actions">
+        <button class="opt-load-btn" id="market-replay-start" type="button" onclick="startMarketReplay()">▶ Start Replay</button>
+        <button class="oi-refresh-btn" id="market-replay-pause" type="button" onclick="toggleMarketReplay()" disabled>Ⅱ Pause</button>
+        <button class="oi-refresh-btn" id="market-replay-stop" type="button" onclick="stopMarketReplay()" disabled>■ Stop</button>
+      </div>
+      <div id="market-replay-status" class="tip" role="status" aria-live="polite">Ready to replay saved ticks at the selected chart interval.</div>
 
       <!-- Expiry + ATM range -->
       <div class="expiry-row">
@@ -588,13 +606,13 @@
 </script>
 
 <script src="config.js?v=20261014-1"></script>
-<script src="ui.js?v=20261125-1"></script>
-<script src="bubbles.js?v=20261121-1"></script>
+<script src="ui.js?v=20261207-1"></script>
+<script src="bubbles.js?v=20261207-1"></script>
 <script src="chart.js?v=20261121-1"></script>
 <script src="trade-replay.js?v=20261121-16"></script>
 <script src="rectangle-draw.js?v=20261020-1"></script>
 <script src="connection-tracker.js?v=20261030-1"></script>
-<script src="ws.js?v=20261127-1"></script>
+<script src="ws.js?v=20261207-1"></script>
 <script src="init.js?v=20261023-1"></script>
 </body>
 </html>

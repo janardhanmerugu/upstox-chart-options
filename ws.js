@@ -138,6 +138,58 @@ function connectWS() {
       const status = document.getElementById('oi-status');
       if (status) status.textContent = msg.message || 'Failed to load OI bubbles.';
     }
+    else if (t === 'replay_started') {
+      marketReplayState = 'playing';
+      OIB.setReplayTime(Number(msg.first_timestamp) / 1000);
+      if (!lwChart && !initCharts()) return;
+      cData = []; vData = []; cMap = {};
+      aggBucket = null;
+      BUB.items = [];
+      BUB.clearOptionBuckets();
+      RD.clear();
+      cSeries.setData([]);
+      vSeries.setData([]);
+      setLiveMode(true);
+      const barCount = document.getElementById('s-bars');
+      if (barCount) barCount.textContent = '0';
+      updateMarketReplayControls();
+      setMarketReplayStatus(
+        `Replaying ${msg.instrument} @ ${ivLabel(selIv)} · ${msg.speed}×`
+      );
+      BUB.draw();
+    }
+    else if (t === 'replay_paused') {
+      marketReplayState = 'paused';
+      updateMarketReplayControls();
+      setMarketReplayStatus('Replay paused.');
+    }
+    else if (t === 'replay_resumed') {
+      marketReplayState = 'playing';
+      updateMarketReplayControls();
+      setMarketReplayStatus('Replay resumed.');
+    }
+    else if (t === 'replay_speed_changed') {
+      setMarketReplayStatus(`Replay speed: ${msg.speed}×`);
+    }
+    else if (t === 'replay_complete') {
+      marketReplayState = 'completed';
+      updateMarketReplayControls();
+      setMarketReplayStatus(`Replay complete · ${msg.tick_count} ticks.`);
+      BUB.draw();
+    }
+    else if (t === 'replay_stopped') {
+      marketReplayState = 'stopped';
+      OIB.setReplayTime(null);
+      updateMarketReplayControls();
+      setMarketReplayStatus('Replay stopped.');
+      BUB.draw();
+    }
+    else if (t === 'replay_error') {
+      marketReplayState = 'stopped';
+      OIB.setReplayTime(null);
+      updateMarketReplayControls();
+      setMarketReplayStatus(msg.message || 'Replay failed.');
+    }
     else if (t === 'delta_change_history') {
       if (msg.instrument !== OPT_INDEX_KEY[optUL] ||
           msg.request_id !== deltaChangeHistoryRequestId) return;
@@ -252,7 +304,7 @@ function connectWS() {
       if (!lwChart && !initCharts()) return;
       
       // Aggregate raw candle if needed
-      const chartCandle = aggCandle(msg.candle);
+      const chartCandle = msg.replay ? msg.candle : aggCandle(msg.candle);
       
       // Add/update chart
       upsertCandle(chartCandle, false);
@@ -260,7 +312,7 @@ function connectWS() {
       updateTicker(chartCandle, msg.instrument);
       
       // Feed to bubbles system (for CE/PE calculations)
-      BUB.pushSpot5s(msg.candle);
+      if (!msg.replay) BUB.pushSpot5s(msg.candle);
       
       // Auto-scroll to latest if in live mode
       if (_atRealTime) lwChart.timeScale().scrollToRealTime();
@@ -272,8 +324,12 @@ function connectWS() {
     else if (t === 'tick') {
       if (!lwChart && !initCharts()) return;
       updateLTP(msg.ltp);  // Update single price value
-      OIB.updateLivePrice(msg.ltp);
-      autoStrikeCheck(msg.ltp);  // Auto strike re-select if enabled
+      if (msg.replay) {
+        OIB.setReplayTime(Number(msg.ltt) / 1000);
+      } else {
+        OIB.updateLivePrice(msg.ltp);
+        autoStrikeCheck(msg.ltp);  // Auto strike re-select if enabled
+      }
       
       // Update timestamp
       const lastEl = document.getElementById('s-last');
@@ -281,7 +337,9 @@ function connectWS() {
       
       // If mid-candle data available, update display
       if (msg.current_candle) {
-        const chartCandle = aggCandle(msg.current_candle);
+        const chartCandle = msg.replay
+          ? msg.current_candle
+          : aggCandle(msg.current_candle);
         upsertCandle(chartCandle, false);
         RD.draw();
         updateTicker(chartCandle, msg.instrument);

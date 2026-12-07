@@ -250,6 +250,7 @@ document.addEventListener('DOMContentLoaded', applyResponsiveLayout);
 
 // ──── Interval picker ────
 function pickIv(v) {
+  if (['loading', 'playing', 'paused'].includes(marketReplayState)) return;
   selIv = v;
   document.querySelectorAll('.ivbtn').forEach(b => b.classList.toggle('active', +b.dataset.iv === v));
   const intervalEl = document.getElementById('oi-interval');
@@ -318,6 +319,81 @@ function loadOpenInterest() {
     option_types: optionTypes,
     min_oi_change: Math.max(0, Number(document.getElementById('oi-min-change').value) || 0),
   }));
+}
+
+function updateMarketReplayControls() {
+  const active = ['loading', 'playing', 'paused'].includes(marketReplayState);
+  const start = document.getElementById('market-replay-start');
+  const pause = document.getElementById('market-replay-pause');
+  const stop = document.getElementById('market-replay-stop');
+  const date = document.getElementById('market-replay-date');
+  const speed = document.getElementById('market-replay-speed');
+  if (start) start.disabled = active;
+  if (pause) {
+    pause.disabled = !['playing', 'paused'].includes(marketReplayState);
+    pause.textContent = marketReplayState === 'paused' ? '▶ Resume' : 'Ⅱ Pause';
+  }
+  if (stop) stop.disabled = !active;
+  if (date) date.disabled = active;
+  if (speed) speed.disabled = marketReplayState === 'loading';
+  document.querySelectorAll('.ivbtn').forEach(button => {
+    button.disabled = active;
+  });
+}
+
+function setMarketReplayStatus(message) {
+  const status = document.getElementById('market-replay-status');
+  if (status) status.textContent = message;
+}
+
+function startMarketReplay() {
+  if (!ws || ws.readyState !== WebSocket.OPEN || !tokSaved) {
+    setMarketReplayStatus('Connect and authenticate before starting replay.');
+    return;
+  }
+  if (!selSym) {
+    setMarketReplayStatus('Load an index chart before starting replay.');
+    return;
+  }
+  const date = document.getElementById('market-replay-date')?.value || '';
+  const speed = Number(document.getElementById('market-replay-speed')?.value);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(speed)) {
+    setMarketReplayStatus('Choose a valid replay date and speed.');
+    return;
+  }
+  marketReplayState = 'loading';
+  OIB.setReplayTime(null);
+  updateMarketReplayControls();
+  setMarketReplayStatus(`Loading saved ticks for ${date}…`);
+  ws.send(JSON.stringify({
+    type: 'replay_start',
+    instrument: selSym,
+    date,
+    interval: chartIntervalSeconds(),
+    speed,
+  }));
+}
+
+function toggleMarketReplay() {
+  if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  if (marketReplayState === 'playing') {
+    ws.send(JSON.stringify({ type: 'replay_pause' }));
+  } else if (marketReplayState === 'paused') {
+    ws.send(JSON.stringify({ type: 'replay_resume' }));
+  }
+}
+
+function changeMarketReplaySpeed() {
+  if (!ws || ws.readyState !== WebSocket.OPEN ||
+      !['playing', 'paused'].includes(marketReplayState)) return;
+  const speed = Number(document.getElementById('market-replay-speed')?.value);
+  if (Number.isFinite(speed)) ws.send(JSON.stringify({ type: 'replay_speed', speed }));
+}
+
+function stopMarketReplay() {
+  if (!ws || ws.readyState !== WebSocket.OPEN ||
+      !['loading', 'playing', 'paused'].includes(marketReplayState)) return;
+  ws.send(JSON.stringify({ type: 'replay_stop' }));
 }
 
 function adjustOiMinChange(delta) {
