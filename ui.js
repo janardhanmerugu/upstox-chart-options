@@ -899,6 +899,13 @@ const BUB_PRESETS = {
     'chk-pe-bear-pos': true,  'chk-pe-bear-neg': false,
     'chk-pe-bull-pos': false, 'chk-pe-bull-neg': false,
   },
+  aggressive_buyers: {
+    // CE premium rising with the index + PE premium rising against the index
+    'chk-ce-bull-pos': true,  'chk-ce-bull-neg': false,
+    'chk-ce-bear-pos': false, 'chk-ce-bear-neg': false,
+    'chk-pe-bear-pos': false, 'chk-pe-bear-neg': false,
+    'chk-pe-bull-pos': false, 'chk-pe-bull-neg': true,
+  },
   positive: {
     // Positive Direction: all ▲ +ve — spot genuinely moving up
     'chk-ce-bull-pos': true,  'chk-ce-bull-neg': false,
